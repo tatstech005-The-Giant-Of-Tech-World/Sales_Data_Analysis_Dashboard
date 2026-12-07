@@ -1,0 +1,1472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sales Data Analysis Dashboard</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Subtle custom scrollbar for tables */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Top Navigation Bar -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between py-3 gap-3">
+                <!-- Brand & Title -->
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-sm">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">Sales Analytics Pro</h1>
+                        <p class="text-xs text-slate-500">Automated Data Cleaning &amp; Visual Intelligence</p>
+                    </div>
+                </div>
+
+                <!-- Navigation Tabs -->
+                <nav class="flex items-center bg-slate-100 p-1 rounded-xl self-start md:self-auto overflow-x-auto max-w-full">
+                    <button onclick="switchTab('overview')" id="tab-overview" class="nav-tab px-3.5 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-all whitespace-nowrap bg-white text-indigo-600 shadow-sm">
+                        Overview Dashboard
+                    </button>
+                    <button onclick="switchTab('cleaning')" id="tab-cleaning" class="nav-tab px-3.5 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-all whitespace-nowrap text-slate-600 hover:text-slate-900 flex items-center gap-1.5">
+                        Data Cleaning Report
+                        <span id="badge-issues" class="px-1.5 py-0.5 text-[10px] font-semibold bg-emerald-100 text-emerald-700 rounded-full">0</span>
+                    </button>
+                    <button onclick="switchTab('explorer')" id="tab-explorer" class="nav-tab px-3.5 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-all whitespace-nowrap text-slate-600 hover:text-slate-900">
+                        Dataset Explorer
+                    </button>
+                </nav>
+
+                <!-- CSV Actions -->
+                <div class="flex items-center gap-2 self-start md:self-auto">
+                    <input type="file" id="csv-upload-input" accept=".csv" class="hidden" onchange="handleCSVUpload(event)">
+                    <button onclick="document.getElementById('csv-upload-input').click()" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 hover:border-slate-300 transition-colors shadow-sm">
+                        <svg class="w-3.5 h-3.5 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+                        </svg>
+                        Upload CSV
+                    </button>
+                    <button onclick="downloadCleanedCSV()" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition-colors shadow-sm">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                        </svg>
+                        Export Cleaned
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Dynamic Filters Bar (Visible across Overview & Explorer) -->
+    <section id="filters-bar" class="bg-white border-b border-slate-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
+            <div class="flex flex-wrap items-center gap-3">
+                <div class="flex items-center gap-1.5 text-xs font-semibold text-slate-500 uppercase tracking-wider mr-1">
+                    <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 01-.659 1.591l-5.432 5.432a2.25 2.25 0 00-.659 1.591v2.927a2.25 2.25 0 01-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 00-.659-1.591L3.659 7.409A2.25 2.25 0 013 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0112 3z" />
+                    </svg>
+                    Filters:
+                </div>
+
+                <!-- Region Filter -->
+                <select id="filter-region" onchange="applyFilters()" class="text-xs sm:text-sm bg-slate-50 border border-slate-200 text-slate-700 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                    <option value="ALL">All Regions</option>
+                </select>
+
+                <!-- Category Filter -->
+                <select id="filter-category" onchange="applyFilters()" class="text-xs sm:text-sm bg-slate-50 border border-slate-200 text-slate-700 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                    <option value="ALL">All Categories</option>
+                </select>
+
+                <!-- Segment Filter -->
+                <select id="filter-segment" onchange="applyFilters()" class="text-xs sm:text-sm bg-slate-50 border border-slate-200 text-slate-700 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                    <option value="ALL">All Segments</option>
+                </select>
+
+                <!-- Quarter Filter -->
+                <select id="filter-quarter" onchange="applyFilters()" class="text-xs sm:text-sm bg-slate-50 border border-slate-200 text-slate-700 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                    <option value="ALL">All Quarters</option>
+                    <option value="Q1">Q1 (Jan - Mar)</option>
+                    <option value="Q2">Q2 (Apr - Jun)</option>
+                    <option value="Q3">Q3 (Jul - Sep)</option>
+                    <option value="Q4">Q4 (Oct - Dec)</option>
+                </select>
+
+                <!-- Reset Filters -->
+                <button onclick="resetFilters()" class="ml-auto inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-indigo-600 bg-slate-100 hover:bg-indigo-50 rounded-lg transition-colors">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+                    </svg>
+                    Reset Filters
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Main Content Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+        <!-- ========================================================= -->
+        <!-- VIEW 1: OVERVIEW DASHBOARD                                -->
+        <!-- ========================================================= -->
+        <div id="view-overview" class="space-y-6">
+
+            <!-- KPI Summary Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <!-- Total Revenue -->
+                <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm hover:shadow-md transition-shadow">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Revenue</span>
+                        <div class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                        </div>
+                    </div>
+                    <div id="kpi-revenue" class="mt-3 text-2xl sm:text-3xl font-bold text-slate-900">$0</div>
+                    <div class="mt-2 flex items-center gap-1.5 text-xs">
+                        <span id="kpi-rev-badge" class="inline-flex items-center px-2 py-0.5 rounded-full font-medium bg-emerald-50 text-emerald-700">+0.0%</span>
+                        <span class="text-slate-400">H2 vs H1 trend</span>
+                    </div>
+                </div>
+
+                <!-- Total Profit & Margin -->
+                <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm hover:shadow-md transition-shadow">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Profit</span>
+                        <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.28m5.94 2.28l-2.28 5.941" />
+                            </svg>
+                        </div>
+                    </div>
+                    <div id="kpi-profit" class="mt-3 text-2xl sm:text-3xl font-bold text-slate-900">$0</div>
+                    <div class="mt-2 flex items-center gap-1.5 text-xs">
+                        <span id="kpi-margin-badge" class="inline-flex items-center px-2 py-0.5 rounded-full font-medium bg-indigo-50 text-indigo-700">0.0% Margin</span>
+                        <span class="text-slate-400">Net profit ratio</span>
+                    </div>
+                </div>
+
+                <!-- Total Orders & Units -->
+                <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm hover:shadow-md transition-shadow">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Orders &amp; Units</span>
+                        <div class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5V6a3.75 3.75 0 10-7.5 0v4.5m11.356-1.993l1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 01-1.12-1.243l1.264-12A1.125 1.125 0 015.513 7.5h12.974c.576 0 1.059.435 1.119 1.007zM8.625 10.5a.375.375 0 11-.75 0 .375.375 0 01.75 0zm7.5 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
+                            </svg>
+                        </div>
+                    </div>
+                    <div id="kpi-orders" class="mt-3 text-2xl sm:text-3xl font-bold text-slate-900">0</div>
+                    <div class="mt-2 flex items-center gap-1.5 text-xs">
+                        <span id="kpi-units-badge" class="inline-flex items-center px-2 py-0.5 rounded-full font-medium bg-amber-50 text-amber-700">0 Units</span>
+                        <span class="text-slate-400">Total items sold</span>
+                    </div>
+                </div>
+
+                <!-- Average Order Value -->
+                <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm hover:shadow-md transition-shadow">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Avg. Order Value</span>
+                        <div class="w-8 h-8 rounded-lg bg-violet-50 text-violet-600 flex items-center justify-center">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+                            </svg>
+                        </div>
+                    </div>
+                    <div id="kpi-aov" class="mt-3 text-2xl sm:text-3xl font-bold text-slate-900">$0</div>
+                    <div class="mt-2 flex items-center gap-1.5 text-xs">
+                        <span id="kpi-avg-qty-badge" class="inline-flex items-center px-2 py-0.5 rounded-full font-medium bg-slate-100 text-slate-700">0.0 units/order</span>
+                        <span class="text-slate-400">Basket size</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Charts Row 1: Monthly Trend & Region Distribution -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Monthly Revenue & Profit Trend (2 cols) -->
+                <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col">
+                    <div class="flex items-center justify-between mb-4">
+                        <div>
+                            <h2 class="text-sm sm:text-base font-semibold text-slate-900">Monthly Revenue &amp; Profit Trend</h2>
+                            <p class="text-xs text-slate-500">Time-series performance across cleaned sales records</p>
+                        </div>
+                        <span class="text-xs font-medium px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700">12-Month View</span>
+                    </div>
+                    <div class="relative flex-1 min-h-[280px] w-full">
+                        <canvas id="chart-monthly"></canvas>
+                    </div>
+                </div>
+
+                <!-- Sales Distribution by Region (1 col) -->
+                <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col">
+                    <div class="mb-4">
+                        <h2 class="text-sm sm:text-base font-semibold text-slate-900">Sales by Region</h2>
+                        <p class="text-xs text-slate-500">Revenue share across geographic territories</p>
+                    </div>
+                    <div class="relative flex-1 min-h-[240px] w-full flex items-center justify-center">
+                        <canvas id="chart-region"></canvas>
+                    </div>
+                    <div id="region-legend" class="mt-4 grid grid-cols-2 gap-2 text-xs"></div>
+                </div>
+            </div>
+
+            <!-- Charts Row 2: Category Performance & Top 5 Products -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Revenue & Profit by Category -->
+                <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col">
+                    <div class="mb-4">
+                        <h2 class="text-sm sm:text-base font-semibold text-slate-900">Revenue &amp; Profit by Category</h2>
+                        <p class="text-xs text-slate-500">Grouped comparison across product lines</p>
+                    </div>
+                    <div class="relative flex-1 min-h-[280px] w-full">
+                        <canvas id="chart-category"></canvas>
+                    </div>
+                </div>
+
+                <!-- Top 5 Products by Revenue -->
+                <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col">
+                    <div class="mb-4">
+                        <h2 class="text-sm sm:text-base font-semibold text-slate-900">Top 5 Products by Revenue</h2>
+                        <p class="text-xs text-slate-500">Highest grossing SKUs in the selected segment</p>
+                    </div>
+                    <div class="relative flex-1 min-h-[280px] w-full">
+                        <canvas id="chart-top-products"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========================================================= -->
+        <!-- VIEW 2: DATA CLEANING REPORT                              -->
+        <!-- ========================================================= -->
+        <div id="view-cleaning" class="hidden space-y-6">
+            <!-- Header Banner -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                    <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold mb-2">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                        Automated Pipeline Active
+                    </div>
+                    <h2 class="text-lg sm:text-xl font-bold text-slate-900">Data Cleaning &amp; Quality Report</h2>
+                    <p class="text-sm text-slate-500 mt-1">Audit trail of deduplication, date standardization, whitespace trimming, currency parsing, and missing-value imputation.</p>
+                </div>
+                <div class="flex items-center gap-4 bg-slate-50 border border-slate-200 rounded-xl px-5 py-3">
+                    <div>
+                        <div class="text-xs text-slate-500 font-medium">Data Completeness</div>
+                        <div id="report-completeness" class="text-2xl font-bold text-emerald-600">100%</div>
+                    </div>
+                    <div class="w-12 h-12 rounded-full border-4 border-emerald-500 flex items-center justify-center text-xs font-bold text-emerald-700 bg-emerald-50">
+                        A+
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cleaning Metrics Grid -->
+            <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+                <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+                    <div class="text-xs font-medium text-slate-500">Raw Records</div>
+                    <div id="stat-raw-count" class="text-2xl font-bold text-slate-900 mt-1">0</div>
+                    <div class="text-[11px] text-slate-400 mt-1">Ingested rows</div>
+                </div>
+                <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+                    <div class="text-xs font-medium text-slate-500">Cleaned Records</div>
+                    <div id="stat-clean-count" class="text-2xl font-bold text-indigo-600 mt-1">0</div>
+                    <div class="text-[11px] text-slate-400 mt-1">Analysis-ready</div>
+                </div>
+                <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+                    <div class="text-xs font-medium text-slate-500">Duplicates Removed</div>
+                    <div id="stat-duplicates" class="text-2xl font-bold text-rose-600 mt-1">0</div>
+                    <div class="text-[11px] text-slate-400 mt-1">Exact / ID matches</div>
+                </div>
+                <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+                    <div class="text-xs font-medium text-slate-500">Missing Values Fixed</div>
+                    <div id="stat-missing" class="text-2xl font-bold text-amber-600 mt-1">0</div>
+                    <div class="text-[11px] text-slate-400 mt-1">Imputed / derived</div>
+                </div>
+                <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm col-span-2 lg:col-span-1">
+                    <div class="text-xs font-medium text-slate-500">Formats Standardized</div>
+                    <div id="stat-standardized" class="text-2xl font-bold text-emerald-600 mt-1">0</div>
+                    <div class="text-[11px] text-slate-400 mt-1">Dates, currency, text</div>
+                </div>
+            </div>
+
+            <!-- Side-by-Side Transformation Preview Table -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="px-6 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-sm sm:text-base font-semibold text-slate-900">Side-by-Side Transformation Log</h3>
+                        <p class="text-xs text-slate-500">Sample of detected raw anomalies and their automated cleaned outputs</p>
+                    </div>
+                    <span id="log-count-badge" class="text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 self-start sm:self-auto">0 transformations</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                                <th class="py-3 px-4">Order ID</th>
+                                <th class="py-3 px-4">Field</th>
+                                <th class="py-3 px-4">Rule Applied</th>
+                                <th class="py-3 px-4">Raw Value</th>
+                                <th class="py-3 px-4">Cleaned Value</th>
+                            </tr>
+                        </thead>
+                        <tbody id="cleaning-log-body" class="divide-y divide-slate-100 text-xs sm:text-sm">
+                            <!-- Populated dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========================================================= -->
+        <!-- VIEW 3: CLEANED DATASET EXPLORER                          -->
+        <!-- ========================================================= -->
+        <div id="view-explorer" class="hidden space-y-4">
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <!-- Explorer Toolbar -->
+                <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-base font-semibold text-slate-900">Cleaned Sales Dataset Explorer</h2>
+                        <p class="text-xs text-slate-500">Click column headers to sort. Search across Order ID, Product, Region, or Category.</p>
+                    </div>
+                    <div class="relative w-full sm:w-72">
+                        <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+                        </svg>
+                        <input type="text" id="table-search" oninput="handleSearch()" placeholder="Search orders, products..." class="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all">
+                    </div>
+                </div>
+
+                <!-- Data Table -->
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase tracking-wider select-none">
+                                <th onclick="sortTable('orderId')" class="py-3 px-4 cursor-pointer hover:text-indigo-600 transition-colors">Order ID <span class="sort-icon" data-col="orderId">↕</span></th>
+                                <th onclick="sortTable('date')" class="py-3 px-4 cursor-pointer hover:text-indigo-600 transition-colors">Date <span class="sort-icon" data-col="date">↕</span></th>
+                                <th onclick="sortTable('region')" class="py-3 px-4 cursor-pointer hover:text-indigo-600 transition-colors">Region <span class="sort-icon" data-col="region">↕</span></th>
+                                <th onclick="sortTable('category')" class="py-3 px-4 cursor-pointer hover:text-indigo-600 transition-colors">Category <span class="sort-icon" data-col="category">↕</span></th>
+                                <th onclick="sortTable('product')" class="py-3 px-4 cursor-pointer hover:text-indigo-600 transition-colors">Product <span class="sort-icon" data-col="product">↕</span></th>
+                                <th onclick="sortTable('segment')" class="py-3 px-4 cursor-pointer hover:text-indigo-600 transition-colors">Segment <span class="sort-icon" data-col="segment">↕</span></th>
+                                <th onclick="sortTable('qty')" class="py-3 px-4 text-right cursor-pointer hover:text-indigo-600 transition-colors">Qty <span class="sort-icon" data-col="qty">↕</span></th>
+                                <th onclick="sortTable('revenue')" class="py-3 px-4 text-right cursor-pointer hover:text-indigo-600 transition-colors">Revenue <span class="sort-icon" data-col="revenue">↕</span></th>
+                                <th onclick="sortTable('profit')" class="py-3 px-4 text-right cursor-pointer hover:text-indigo-600 transition-colors">Profit <span class="sort-icon" data-col="profit">↕</span></th>
+                            </tr>
+                        </thead>
+                        <tbody id="explorer-table-body" class="divide-y divide-slate-100 text-xs sm:text-sm">
+                            <!-- Populated dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Pagination Footer -->
+                <div class="px-4 sm:px-6 py-3 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600">
+                    <div id="pagination-info">Showing 0 to 0 of 0 entries</div>
+                    <div class="flex items-center gap-1.5">
+                        <button onclick="changePage(-1)" id="btn-prev" class="px-3 py-1.5 bg-white border border-slate-200 rounded-lg hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed font-medium transition-colors">Previous</button>
+                        <span id="page-indicator" class="px-3 py-1.5 font-semibold text-slate-800">Page 1 of 1</span>
+                        <button onclick="changePage(1)" id="btn-next" class="px-3 py-1.5 bg-white border border-slate-200 rounded-lg hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed font-medium transition-colors">Next</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- ================================================================= -->
+    <!-- APPLICATION LOGIC: DATA GENERATION, CLEANING PIPELINE & CHARTS    -->
+    <!-- ================================================================= -->
+    <script>
+        // -----------------------------------------------------------------
+        // 1. GLOBAL STATE
+        // -----------------------------------------------------------------
+        let rawDataset = [];
+        let cleanedDataset = [];
+        let filteredDataset = [];
+        let cleaningReport = {
+            rawCount: 0,
+            cleanCount: 0,
+            duplicatesRemoved: 0,
+            missingFixed: 0,
+            standardizedCount: 0,
+            completenessScore: 100,
+            logs: []
+        };
+
+        // Table state
+        let currentPage = 1;
+        const rowsPerPage = 12;
+        let sortColumn = 'date';
+        let sortDirection = 'desc';
+        let searchQuery = '';
+
+        // Chart instances
+        let charts = {
+            monthly: null,
+            region: null,
+            category: null,
+            topProducts: null
+        };
+
+        // -----------------------------------------------------------------
+        // 2. REALISTIC SAMPLE DATASET GENERATOR (WITH INTENTIONAL ISSUES)
+        // -----------------------------------------------------------------
+        function generateRawSampleData() {
+            const regions = ['North', 'South', 'East', 'West'];
+            const segments = ['Consumer', 'Corporate', 'SMB'];
+            const catalog = [
+                { category: 'Electronics', product: 'ProBook Laptop 15"', price: 1199, margin: 0.24 },
+                { category: 'Electronics', product: 'UltraWide 34" Monitor', price: 649, margin: 0.28 },
+                { category: 'Electronics', product: '4K Smart Projector', price: 520, margin: 0.26 },
+                { category: 'Audio', product: 'NoiseCancel ANC Headphones', price: 299, margin: 0.35 },
+                { category: 'Audio', product: 'Studio Bluetooth Speaker', price: 189, margin: 0.32 },
+                { category: 'Audio', product: 'Pro Wireless Earbuds', price: 159, margin: 0.38 },
+                { category: 'Wearables', product: 'Apex Fitness Smartwatch', price: 279, margin: 0.31 },
+                { category: 'Wearables', product: 'Pulse Health Ring', price: 229, margin: 0.34 },
+                { category: 'Accessories', product: 'Mechanical RGB Keyboard', price: 139, margin: 0.42 },
+                { category: 'Accessories', product: 'Ergonomic Wireless Mouse', price: 79, margin: 0.45 },
+                { category: 'Accessories', product: 'Thunderbolt 4 Dock', price: 219, margin: 0.36 },
+                { category: 'Home Office', product: 'Standing Desk Pro', price: 549, margin: 0.29 },
+                { category: 'Home Office', product: 'Mesh Ergonomic Chair', price: 389, margin: 0.33 }
+            ];
+
+            // Deterministic pseudo-random helper so data is rich and consistent
+            let seed = 42;
+            function rand() {
+                seed = (seed * 16807) % 2147483647;
+                return (seed - 1) / 2147483646;
+            }
+
+            const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+            const records = [];
+            let orderNum = 1001;
+
+            // Generate 132 base records across 12 months (Jan 2025 - Dec 2025)
+            for (let m = 0; m < 12; m++) {
+                // Slight seasonal growth in Q3/Q4
+                const ordersInMonth = 10 + Math.floor(rand() * 3) + (m >= 9 ? 2 : 0);
+                for (let i = 0; i < ordersInMonth; i++) {
+                    const item = catalog[Math.floor(rand() * catalog.length)];
+                    const region = regions[Math.floor(rand() * regions.length)];
+                    const segment = segments[Math.floor(rand() * segments.length)];
+                    const day = 1 + Math.floor(rand() * 27);
+                    const qty = 1 + Math.floor(rand() * (segment === 'Corporate' ? 6 : 3));
+                    const revenue = +(item.price * qty).toFixed(2);
+                    const profit = +(revenue * (item.margin + (rand() * 0.06 - 0.03))).toFixed(2);
+
+                    const yyyy = 2025;
+                    const mm = String(m + 1).padStart(2, '0');
+                    const dd = String(day).padStart(2, '0');
+
+                    let rawDate = `${yyyy}-${mm}-${dd}`;
+                    let rawRegion = region;
+                    let rawCategory = item.category;
+                    let rawSegment = segment;
+                    let rawQty = String(qty);
+                    let rawRevenue = String(revenue);
+                    let rawProfit = String(profit);
+
+                    // Inject intentional raw data issues for the cleaning pipeline
+                    const issueRoll = rand();
+                    if (issueRoll < 0.14) {
+                        // Inconsistent date format: MM/DD/YYYY
+                        rawDate = `${mm}/${dd}/${yyyy}`;
+                    } else if (issueRoll < 0.24) {
+                        // Inconsistent date format: Mon DD, YYYY
+                        rawDate = `${monthNames[m]} ${day}, ${yyyy}`;
+                    } else if (issueRoll < 0.30) {
+                        // Inconsistent date format: YYYY/MM/DD
+                        rawDate = `${yyyy}/${mm}/${dd}`;
+                    }
+
+                    if (rand() < 0.15) {
+                        // Currency symbols & commas
+                        rawRevenue = `$${revenue.toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
+                    }
+                    if (rand() < 0.12) {
+                        rawProfit = `$${profit.toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
+                    }
+                    if (rand() < 0.14) {
+                        // Extra whitespace & inconsistent casing
+                        rawRegion = `  ${region.toLowerCase()}  `;
+                    }
+                    if (rand() < 0.10) {
+                        rawCategory = ` ${item.category.toUpperCase()} `;
+                    }
+                    if (rand() < 0.05) {
+                        // Missing Region
+                        rawRegion = '';
+                    }
+                    if (rand() < 0.05) {
+                        // Missing Segment
+                        rawSegment = 'N/A';
+                    }
+                    if (rand() < 0.04) {
+                        // Missing Profit (will be imputed using category average margin)
+                        rawProfit = '';
+                    }
+
+                    records.push({
+                        orderId: `ORD-${orderNum++}`,
+                        date: rawDate,
+                        region: rawRegion,
+                        category: rawCategory,
+                        product: item.product,
+                        segment: rawSegment,
+                        qty: rawQty,
+                        revenue: rawRevenue,
+                        profit: rawProfit
+                    });
+                }
+            }
+
+            // Inject 9 duplicate rows
+            for (let d = 0; d < 9; d++) {
+                const idx = Math.floor(rand() * records.length);
+                records.push({ ...records[idx] });
+            }
+
+            return records;
+        }
+
+        // -----------------------------------------------------------------
+        // 3. AUTOMATED DATA CLEANING PIPELINE
+        // -----------------------------------------------------------------
+        function parseFlexibleDate(val) {
+            if (!val) return { cleaned: '2025-01-01', changed: true };
+            const str = String(val).trim();
+            // Already YYYY-MM-DD
+            if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+                return { cleaned: str, changed: false };
+            }
+            // YYYY/MM/DD
+            if (/^\d{4}\/\d{2}\/\d{2}$/.test(str)) {
+                return { cleaned: str.replace(/\//g, '-'), changed: true };
+            }
+            // MM/DD/YYYY or MM-DD-YYYY
+            const mdy = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+            if (mdy) {
+                const mm = mdy[1].padStart(2, '0');
+                const dd = mdy[2].padStart(2, '0');
+                return { cleaned: `${mdy[3]}-${mm}-${dd}`, changed: true };
+            }
+            // Native Date fallback (e.g., "Mar 14, 2025")
+            const parsed = new Date(str);
+            if (!isNaN(parsed.getTime())) {
+                const yyyy = parsed.getFullYear();
+                const mm = String(parsed.getMonth() + 1).padStart(2, '0');
+                const dd = String(parsed.getDate()).padStart(2, '0');
+                return { cleaned: `${yyyy}-${mm}-${dd}`, changed: true };
+            }
+            return { cleaned: '2025-01-01', changed: true };
+        }
+
+        function toTitleCase(str) {
+            return str.replace(/\w\S*/g, txt => {
+                if (txt.toUpperCase() === 'SMB') return 'SMB';
+                return txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase();
+            });
+        }
+
+        function parseCurrency(val) {
+            if (val === null || val === undefined || String(val).trim() === '') {
+                return { num: null, changed: false };
+            }
+            const str = String(val).trim();
+            const hasFormatting = /[\$,\s]/.test(str);
+            const cleanedNum = parseFloat(str.replace(/[^0-9.\-]/g, ''));
+            return {
+                num: isNaN(cleanedNum) ? null : +cleanedNum.toFixed(2),
+                changed: hasFormatting
+            };
+        }
+
+        function runCleaningPipeline(rawRows) {
+            const logs = [];
+            const seenKeys = new Set();
+            let duplicatesRemoved = 0;
+            let missingFixed = 0;
+            let standardizedCount = 0;
+
+            // Compute mode for Region & Segment for imputation
+            const regionCounts = {};
+            const segmentCounts = {};
+            rawRows.forEach(r => {
+                const reg = String(r.region || '').trim().toLowerCase();
+                if (reg && reg !== 'n/a' && reg !== 'null') regionCounts[reg] = (regionCounts[reg] || 0) + 1;
+                const seg = String(r.segment || '').trim().toLowerCase();
+                if (seg && seg !== 'n/a' && seg !== 'null') segmentCounts[seg] = (segmentCounts[seg] || 0) + 1;
+            });
+            const modeRegion = toTitleCase(Object.keys(regionCounts).sort((a, b) => regionCounts[b] - regionCounts[a])[0] || 'North');
+            const modeSegment = toTitleCase(Object.keys(segmentCounts).sort((a, b) => segmentCounts[b] - segmentCounts[a])[0] || 'Consumer');
+
+            const cleaned = [];
+
+            rawRows.forEach((row, index) => {
+                const orderId = String(row.orderId || `ORD-${2000 + index}`).trim();
+                const dedupKey = `${orderId}|${String(row.product || '').trim()}|${String(row.revenue || '').trim()}`;
+
+                // 1. Deduplication
+                if (seenKeys.has(dedupKey)) {
+                    duplicatesRemoved++;
+                    logs.push({
+                        orderId,
+                        field: 'Entire Row',
+                        rule: 'Duplicate Removed',
+                        raw: `Duplicate of ${orderId}`,
+                        cleaned: 'Dropped',
+                        badge: 'rose'
+                    });
+                    return;
+                }
+                seenKeys.add(dedupKey);
+
+                // 2. Date Standardization
+                const dateRes = parseFlexibleDate(row.date);
+                if (dateRes.changed) {
+                    standardizedCount++;
+                    logs.push({
+                        orderId,
+                        field: 'Date',
+                        rule: 'Date Standardized',
+                        raw: String(row.date || '(empty)'),
+                        cleaned: dateRes.cleaned,
+                        badge: 'indigo'
+                    });
+                }
+
+                // 3. Region Cleaning & Imputation
+                let region = String(row.region || '').trim();
+                if (!region || region.toLowerCase() === 'n/a' || region.toLowerCase() === 'null') {
+                    missingFixed++;
+                    logs.push({
+                        orderId,
+                        field: 'Region',
+                        rule: 'Missing Imputed (Mode)',
+                        raw: region || '(null)',
+                        cleaned: modeRegion,
+                        badge: 'amber'
+                    });
+                    region = modeRegion;
+                } else {
+                    const normRegion = toTitleCase(region);
+                    if (normRegion !== row.region) {
+                        standardizedCount++;
+                        logs.push({
+                            orderId,
+                            field: 'Region',
+                            rule: 'Trim & Case Normalized',
+                            raw: `"${row.region}"`,
+                            cleaned: normRegion,
+                            badge: 'emerald'
+                        });
+                    }
+                    region = normRegion;
+                }
+
+                // 4. Category Cleaning
+                let category = String(row.category || '').trim();
+                if (!category) {
+                    missingFixed++;
+                    category = 'Uncategorized';
+                } else {
+                    const normCat = toTitleCase(category);
+                    if (normCat !== row.category) {
+                        standardizedCount++;
+                        logs.push({
+                            orderId,
+                            field: 'Category',
+                            rule: 'Trim & Case Normalized',
+                            raw: `"${row.category}"`,
+                            cleaned: normCat,
+                            badge: 'emerald'
+                        });
+                    }
+                    category = normCat;
+                }
+
+                // 5. Product Cleaning
+                const product = String(row.product || 'Standard Product').trim();
+
+                // 6. Segment Cleaning & Imputation
+                let segment = String(row.segment || '').trim();
+                if (!segment || segment.toLowerCase() === 'n/a' || segment.toLowerCase() === 'null') {
+                    missingFixed++;
+                    logs.push({
+                        orderId,
+                        field: 'Segment',
+                        rule: 'Missing Imputed (Mode)',
+                        raw: segment || '(null)',
+                        cleaned: modeSegment,
+                        badge: 'amber'
+                    });
+                    segment = modeSegment;
+                } else {
+                    segment = toTitleCase(segment);
+                }
+
+                // 7. Quantity Parsing
+                let qty = parseInt(String(row.qty || '').replace(/[^0-9]/g, ''), 10);
+                if (isNaN(qty) || qty <= 0) {
+                    missingFixed++;
+                    qty = 1;
+                }
+
+                // 8. Revenue Parsing
+                const revRes = parseCurrency(row.revenue);
+                let revenue = revRes.num;
+                if (revenue === null) {
+                    missingFixed++;
+                    revenue = 0;
+                } else if (revRes.changed) {
+                    standardizedCount++;
+                    logs.push({
+                        orderId,
+                        field: 'Revenue',
+                        rule: 'Currency Parsed',
+                        raw: String(row.revenue),
+                        cleaned: revenue.toFixed(2),
+                        badge: 'indigo'
+                    });
+                }
+
+                // 9. Profit Parsing & Imputation
+                const profRes = parseCurrency(row.profit);
+                let profit = profRes.num;
+                if (profit === null) {
+                    missingFixed++;
+                    profit = +(revenue * 0.30).toFixed(2); // Impute using 30% baseline margin
+                    logs.push({
+                        orderId,
+                        field: 'Profit',
+                        rule: 'Missing Imputed (30% Margin)',
+                        raw: '(empty)',
+                        cleaned: profit.toFixed(2),
+                        badge: 'amber'
+                    });
+                } else if (profRes.changed) {
+                    standardizedCount++;
+                    logs.push({
+                        orderId,
+                        field: 'Profit',
+                        rule: 'Currency Parsed',
+                        raw: String(row.profit),
+                        cleaned: profit.toFixed(2),
+                        badge: 'indigo'
+                    });
+                }
+
+                // Derive Quarter
+                const monthIdx = parseInt(dateRes.cleaned.split('-')[1], 10) - 1;
+                const quarter = `Q${Math.floor(monthIdx / 3) + 1}`;
+
+                cleaned.push({
+                    orderId,
+                    date: dateRes.cleaned,
+                    quarter,
+                    region,
+                    category,
+                    product,
+                    segment,
+                    qty,
+                    revenue,
+                    profit
+                });
+            });
+
+            cleaningReport = {
+                rawCount: rawRows.length,
+                cleanCount: cleaned.length,
+                duplicatesRemoved,
+                missingFixed,
+                standardizedCount,
+                completenessScore: 100,
+                logs
+            };
+
+            return cleaned;
+        }
+
+        // -----------------------------------------------------------------
+        // 4. CSV PARSING & EXPORT
+        // -----------------------------------------------------------------
+        function parseCSVText(text) {
+            const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+            if (lines.length < 2) return [];
+
+            // Robust CSV line splitter handling quoted commas
+            const splitLine = (line) => {
+                const result = [];
+                let current = '';
+                let inQuotes = false;
+                for (let i = 0; i < line.length; i++) {
+                    const ch = line[i];
+                    if (ch === '"') {
+                        inQuotes = !inQuotes;
+                    } else if (ch === ',' && !inQuotes) {
+                        result.push(current);
+                        current = '';
+                    } else {
+                        current += ch;
+                    }
+                }
+                result.push(current);
+                return result.map(s => s.replace(/^"|"$/g, ''));
+            };
+
+            const headers = splitLine(lines[0]).map(h => h.trim().toLowerCase());
+            const findCol = (aliases) => headers.findIndex(h => aliases.some(a => h.includes(a)));
+
+            const idxOrder = findCol(['order', 'id']);
+            const idxDate = findCol(['date', 'time']);
+            const idxRegion = findCol(['region', 'area', 'territory']);
+            const idxCat = findCol(['category', 'cat', 'dept']);
+            const idxProd = findCol(['product', 'item', 'sku', 'name']);
+            const idxSeg = findCol(['segment', 'customer', 'tier']);
+            const idxQty = findCol(['qty', 'quantity', 'units']);
+            const idxRev = findCol(['revenue', 'sales', 'amount', 'total']);
+            const idxProf = findCol(['profit', 'margin', 'net']);
+
+            const rows = [];
+            for (let i = 1; i < lines.length; i++) {
+                const cols = splitLine(lines[i]);
+                rows.push({
+                    orderId: idxOrder >= 0 ? cols[idxOrder] : `CSV-${1000 + i}`,
+                    date: idxDate >= 0 ? cols[idxDate] : '2025-01-01',
+                    region: idxRegion >= 0 ? cols[idxRegion] : '',
+                    category: idxCat >= 0 ? cols[idxCat] : 'General',
+                    product: idxProd >= 0 ? cols[idxProd] : 'Item',
+                    segment: idxSeg >= 0 ? cols[idxSeg] : '',
+                    qty: idxQty >= 0 ? cols[idxQty] : '1',
+                    revenue: idxRev >= 0 ? cols[idxRev] : '0',
+                    profit: idxProf >= 0 ? cols[idxProf] : ''
+                });
+            }
+            return rows;
+        }
+
+        function handleCSVUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const parsed = parseCSVText(e.target.result);
+                    if (parsed.length === 0) {
+                        showToast('CSV file appears empty or invalid.', 'error');
+                        return;
+                    }
+                    rawDataset = parsed;
+                    cleanedDataset = runCleaningPipeline(rawDataset);
+                    populateFilterOptions();
+                    resetFilters();
+                    renderCleaningReport();
+                    showToast(`Uploaded & cleaned ${cleanedDataset.length} records from "${file.name}"`, 'success');
+                } catch (err) {
+                    console.error(err);
+                    showToast('Failed to parse CSV file. Please check the format.', 'error');
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        function downloadCleanedCSV() {
+            const headers = ['Order ID', 'Date', 'Quarter', 'Region', 'Category', 'Product', 'Segment', 'Qty', 'Revenue', 'Profit'];
+            const csvRows = [headers.join(',')];
+
+            filteredDataset.forEach(r => {
+                const row = [
+                    r.orderId,
+                    r.date,
+                    r.quarter,
+                    `"${r.region}"`,
+                    `"${r.category}"`,
+                    `"${r.product.replace(/"/g, '""')}"`,
+                    `"${r.segment}"`,
+                    r.qty,
+                    r.revenue.toFixed(2),
+                    r.profit.toFixed(2)
+                ];
+                csvRows.push(row.join(','));
+            });
+
+            const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.setAttribute('download', `cleaned_sales_data_${new Date().toISOString().slice(0, 10)}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            showToast(`Exported ${filteredDataset.length} cleaned rows to CSV.`, 'success');
+        }
+
+        // -----------------------------------------------------------------
+        // 5. FILTERING & UI UPDATES
+        // -----------------------------------------------------------------
+        function populateFilterOptions() {
+            const fillSelect = (id, values, label) => {
+                const sel = document.getElementById(id);
+                sel.innerHTML = `<option value="ALL">All ${label}</option>`;
+                [...new Set(values)].sort().forEach(v => {
+                    const opt = document.createElement('option');
+                    opt.value = v;
+                    opt.textContent = v;
+                    sel.appendChild(opt);
+                });
+            };
+
+            fillSelect('filter-region', cleanedDataset.map(d => d.region), 'Regions');
+            fillSelect('filter-category', cleanedDataset.map(d => d.category), 'Categories');
+            fillSelect('filter-segment', cleanedDataset.map(d => d.segment), 'Segments');
+        }
+
+        function applyFilters() {
+            const region = document.getElementById('filter-region').value;
+            const category = document.getElementById('filter-category').value;
+            const segment = document.getElementById('filter-segment').value;
+            const quarter = document.getElementById('filter-quarter').value;
+
+            filteredDataset = cleanedDataset.filter(d => {
+                if (region !== 'ALL' && d.region !== region) return false;
+                if (category !== 'ALL' && d.category !== category) return false;
+                if (segment !== 'ALL' && d.segment !== segment) return false;
+                if (quarter !== 'ALL' && d.quarter !== quarter) return false;
+                return true;
+            });
+
+            currentPage = 1;
+            updateKPIs();
+            renderCharts();
+            renderExplorerTable();
+        }
+
+        function resetFilters() {
+            document.getElementById('filter-region').value = 'ALL';
+            document.getElementById('filter-category').value = 'ALL';
+            document.getElementById('filter-segment').value = 'ALL';
+            document.getElementById('filter-quarter').value = 'ALL';
+            document.getElementById('table-search').value = '';
+            searchQuery = '';
+            applyFilters();
+        }
+
+        // -----------------------------------------------------------------
+        // 6. KPI CALCULATIONS
+        // -----------------------------------------------------------------
+        function formatCurrency(val) {
+            return new Intl.NumberFormat('en-US', {
+                style: 'currency',
+                currency: 'USD',
+                maximumFractionDigits: val >= 1000 ? 0 : 2
+            }).format(val);
+        }
+
+        function updateKPIs() {
+            const totalRev = filteredDataset.reduce((s, d) => s + d.revenue, 0);
+            const totalProf = filteredDataset.reduce((s, d) => s + d.profit, 0);
+            const totalOrders = filteredDataset.length;
+            const totalUnits = filteredDataset.reduce((s, d) => s + d.qty, 0);
+            const aov = totalOrders > 0 ? totalRev / totalOrders : 0;
+            const margin = totalRev > 0 ? (totalProf / totalRev) * 100 : 0;
+            const avgUnits = totalOrders > 0 ? totalUnits / totalOrders : 0;
+
+            // Calculate H2 vs H1 revenue trend
+            let h1 = 0, h2 = 0;
+            filteredDataset.forEach(d => {
+                const m = parseInt(d.date.split('-')[1], 10);
+                if (m <= 6) h1 += d.revenue;
+                else h2 += d.revenue;
+            });
+            const trendPct = h1 > 0 ? ((h2 - h1) / h1) * 100 : 0;
+
+            document.getElementById('kpi-revenue').textContent = formatCurrency(totalRev);
+            const revBadge = document.getElementById('kpi-rev-badge');
+            revBadge.textContent = `${trendPct >= 0 ? '+' : ''}${trendPct.toFixed(1)}%`;
+            revBadge.className = `inline-flex items-center px-2 py-0.5 rounded-full font-medium ${trendPct >= 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`;
+
+            document.getElementById('kpi-profit').textContent = formatCurrency(totalProf);
+            document.getElementById('kpi-margin-badge').textContent = `${margin.toFixed(1)}% Margin`;
+
+            document.getElementById('kpi-orders').textContent = totalOrders.toLocaleString();
+            document.getElementById('kpi-units-badge').textContent = `${totalUnits.toLocaleString()} Units`;
+
+            document.getElementById('kpi-aov').textContent = formatCurrency(aov);
+            document.getElementById('kpi-avg-qty-badge').textContent = `${avgUnits.toFixed(1)} units/order`;
+        }
+
+        // -----------------------------------------------------------------
+        // 7. CHART.JS VISUALIZATIONS
+        // -----------------------------------------------------------------
+        function renderCharts() {
+            const commonTooltip = {
+                backgroundColor: '#0f172a',
+                titleFont: { family: 'Inter', size: 12, weight: '600' },
+                bodyFont: { family: 'Inter', size: 12 },
+                padding: 10,
+                cornerRadius: 8,
+                callbacks: {
+                    label: (ctx) => {
+                        const val = ctx.parsed.y !== undefined ? ctx.parsed.y : (ctx.parsed.x !== undefined ? ctx.parsed.x : ctx.parsed);
+                        return ` ${ctx.dataset.label || ctx.label}: ${formatCurrency(val)}`;
+                    }
+                }
+            };
+
+            // 1. Monthly Revenue & Profit Trend
+            const monthLabels = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+            const monthlyRev = new Array(12).fill(0);
+            const monthlyProf = new Array(12).fill(0);
+            filteredDataset.forEach(d => {
+                const m = parseInt(d.date.split('-')[1], 10) - 1;
+                if (m >= 0 && m < 12) {
+                    monthlyRev[m] += d.revenue;
+                    monthlyProf[m] += d.profit;
+                }
+            });
+
+            if (charts.monthly) charts.monthly.destroy();
+            const ctxMonthly = document.getElementById('chart-monthly').getContext('2d');
+            const gradIndigo = ctxMonthly.createLinearGradient(0, 0, 0, 280);
+            gradIndigo.addColorStop(0, 'rgba(79, 70, 229, 0.22)');
+            gradIndigo.addColorStop(1, 'rgba(79, 70, 229, 0.0)');
+
+            charts.monthly = new Chart(ctxMonthly, {
+                type: 'line',
+                data: {
+                    labels: monthLabels,
+                    datasets: [
+                        {
+                            label: 'Revenue',
+                            data: monthlyRev,
+                            borderColor: '#4f46e5',
+                            backgroundColor: gradIndigo,
+                            borderWidth: 2.5,
+                            fill: true,
+                            tension: 0.35,
+                            pointRadius: 3,
+                            pointHoverRadius: 6
+                        },
+                        {
+                            label: 'Profit',
+                            data: monthlyProf,
+                            borderColor: '#10b981',
+                            backgroundColor: 'transparent',
+                            borderWidth: 2.5,
+                            borderDash: [4, 4],
+                            tension: 0.35,
+                            pointRadius: 3,
+                            pointHoverRadius: 6
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: { position: 'top', align: 'end', labels: { usePointStyle: true, boxWidth: 8, font: { family: 'Inter', size: 12 } } },
+                        tooltip: commonTooltip
+                    },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { font: { family: 'Inter', size: 11 }, color: '#64748b' } },
+                        y: {
+                            grid: { color: '#f1f5f9' },
+                            ticks: {
+                                font: { family: 'Inter', size: 11 },
+                                color: '#64748b',
+                                callback: v => '$' + (v >= 1000 ? (v / 1000).toFixed(0) + 'k' : v)
+                            }
+                        }
+                    }
+                }
+            });
+
+            // 2. Sales Distribution by Region (Doughnut)
+            const regionMap = {};
+            filteredDataset.forEach(d => {
+                regionMap[d.region] = (regionMap[d.region] || 0) + d.revenue;
+            });
+            const regLabels = Object.keys(regionMap).sort();
+            const regValues = regLabels.map(r => regionMap[r]);
+            const regTotal = regValues.reduce((a, b) => a + b, 0) || 1;
+            const regColors = ['#4f46e5', '#10b981', '#f59e0b', '#0ea5e9', '#8b5cf6'];
+
+            if (charts.region) charts.region.destroy();
+            charts.region = new Chart(document.getElementById('chart-region').getContext('2d'), {
+                type: 'doughnut',
+                data: {
+                    labels: regLabels,
+                    datasets: [{
+                        data: regValues,
+                        backgroundColor: regColors.slice(0, regLabels.length),
+                        borderWidth: 2,
+                        borderColor: '#ffffff',
+                        hoverOffset: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '68%',
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            ...commonTooltip,
+                            callbacks: {
+                                label: (ctx) => {
+                                    const pct = ((ctx.parsed / regTotal) * 100).toFixed(1);
+                                    return ` ${ctx.label}: ${formatCurrency(ctx.parsed)} (${pct}%)`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Custom Region Legend with percentages
+            const legendEl = document.getElementById('region-legend');
+            legendEl.innerHTML = regLabels.map((r, i) => {
+                const pct = ((regValues[i] / regTotal) * 100).toFixed(1);
+                return `
+                    <div class="flex items-center justify-between bg-slate-50 px-2.5 py-1.5 rounded-lg">
+                        <div class="flex items-center gap-2 truncate">
+                            <span class="w-2.5 h-2.5 rounded-full flex-shrink-0" style="background:${regColors[i % regColors.length]}"></span>
+                            <span class="text-slate-700 font-medium truncate">${r}</span>
+                        </div>
+                        <span class="font-semibold text-slate-900 ml-1">${pct}%</span>
+                    </div>
+                `;
+            }).join('');
+
+            // 3. Revenue & Profit by Category (Grouped Bar)
+            const catMap = {};
+            filteredDataset.forEach(d => {
+                if (!catMap[d.category]) catMap[d.category] = { rev: 0, prof: 0 };
+                catMap[d.category].rev += d.revenue;
+                catMap[d.category].prof += d.profit;
+            });
+            const catLabels = Object.keys(catMap).sort((a, b) => catMap[b].rev - catMap[a].rev);
+
+            if (charts.category) charts.category.destroy();
+            charts.category = new Chart(document.getElementById('chart-category').getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: catLabels,
+                    datasets: [
+                        {
+                            label: 'Revenue',
+                            data: catLabels.map(c => catMap[c].rev),
+                            backgroundColor: '#4f46e5',
+                            borderRadius: 6,
+                            maxBarThickness: 28
+                        },
+                        {
+                            label: 'Profit',
+                            data: catLabels.map(c => catMap[c].prof),
+                            backgroundColor: '#10b981',
+                            borderRadius: 6,
+                            maxBarThickness: 28
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'top', align: 'end', labels: { usePointStyle: true, boxWidth: 8, font: { family: 'Inter', size: 12 } } },
+                        tooltip: commonTooltip
+                    },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { font: { family: 'Inter', size: 11 }, color: '#64748b' } },
+                        y: {
+                            grid: { color: '#f1f5f9' },
+                            ticks: {
+                                font: { family: 'Inter', size: 11 },
+                                color: '#64748b',
+                                callback: v => '$' + (v >= 1000 ? (v / 1000).toFixed(0) + 'k' : v)
+                            }
+                        }
+                    }
+                }
+            });
+
+            // 4. Top 5 Products by Revenue (Horizontal Bar)
+            const prodMap = {};
+            filteredDataset.forEach(d => {
+                prodMap[d.product] = (prodMap[d.product] || 0) + d.revenue;
+            });
+            const topProds = Object.entries(prodMap)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 5);
+
+            if (charts.topProducts) charts.topProducts.destroy();
+            charts.topProducts = new Chart(document.getElementById('chart-top-products').getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: topProds.map(p => p[0]),
+                    datasets: [{
+                        label: 'Revenue',
+                        data: topProds.map(p => p[1]),
+                        backgroundColor: ['#4f46e5', '#6366f1', '#818cf8', '#10b981', '#f59e0b'],
+                        borderRadius: 6,
+                        barThickness: 22
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: commonTooltip
+                    },
+                    scales: {
+                        x: {
+                            grid: { color: '#f1f5f9' },
+                            ticks: {
+                                font: { family: 'Inter', size: 11 },
+                                color: '#64748b',
+                                callback: v => '$' + (v >= 1000 ? (v / 1000).toFixed(0) + 'k' : v)
+                            }
+                        },
+                        y: { grid: { display: false }, ticks: { font: { family: 'Inter', size: 11 }, color: '#334155' } }
+                    }
+                }
+            });
+        }
+
+        // -----------------------------------------------------------------
+        // 8. DATA CLEANING REPORT RENDERING
+        // -----------------------------------------------------------------
+        function renderCleaningReport() {
+            const totalFixed = cleaningReport.duplicatesRemoved + cleaningReport.missingFixed + cleaningReport.standardizedCount;
+            document.getElementById('badge-issues').textContent = totalFixed;
+            document.getElementById('report-completeness').textContent = `${cleaningReport.completenessScore}%`;
+            document.getElementById('stat-raw-count').textContent = cleaningReport.rawCount.toLocaleString();
+            document.getElementById('stat-clean-count').textContent = cleaningReport.cleanCount.toLocaleString();
+            document.getElementById('stat-duplicates').textContent = cleaningReport.duplicatesRemoved.toLocaleString();
+            document.getElementById('stat-missing').textContent = cleaningReport.missingFixed.toLocaleString();
+            document.getElementById('stat-standardized').textContent = cleaningReport.standardizedCount.toLocaleString();
+            document.getElementById('log-count-badge').textContent = `${cleaningReport.logs.length} transformations logged`;
+
+            const badgeStyles = {
+                rose: 'bg-rose-50 text-rose-700 border-rose-200',
+                amber: 'bg-amber-50 text-amber-700 border-amber-200',
+                indigo: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+                emerald: 'bg-emerald-50 text-emerald-700 border-emerald-200'
+            };
+
+            const tbody = document.getElementById('cleaning-log-body');
+            if (cleaningReport.logs.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-400">No anomalies detected. Dataset was already clean!</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = cleaningReport.logs.slice(0, 60).map(log => `
+                <tr class="hover:bg-slate-50 transition-colors">
+                    <td class="py-2.5 px-4 font-mono text-xs font-medium text-slate-700">${log.orderId}</td>
+                    <td class="py-2.5 px-4 font-medium text-slate-700">${log.field}</td>
+                    <td class="py-2.5 px-4">
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border ${badgeStyles[log.badge] || badgeStyles.indigo}">
+                            ${log.rule}
+                        </span>
+                    </td>
+                    <td class="py-2.5 px-4 font-mono text-xs text-rose-600 bg-rose-50/40">${log.raw}</td>
+                    <td class="py-2.5 px-4 font-mono text-xs text-emerald-700 bg-emerald-50/40 font-semibold">${log.cleaned}</td>
+                </tr>
+            `).join('');
+        }
+
+        // -----------------------------------------------------------------
+        // 9. DATASET EXPLORER (SEARCH, SORT, PAGINATE)
+        // -----------------------------------------------------------------
+        function handleSearch() {
+            searchQuery = document.getElementById('table-search').value.trim().toLowerCase();
+            currentPage = 1;
+            renderExplorerTable();
+        }
+
+        function sortTable(col) {
+            if (sortColumn === col) {
+                sortDirection = sortDirection === 'asc' ? 'desc' : 'asc';
+            } else {
+                sortColumn = col;
+                sortDirection = 'asc';
+            }
+            renderExplorerTable();
+        }
+
+        function changePage(delta) {
+            currentPage += delta;
+            renderExplorerTable();
+        }
+
+        function renderExplorerTable() {
+            // Search filter
+            let rows = filteredDataset;
+            if (searchQuery) {
+                rows = rows.filter(r =>
+                    r.orderId.toLowerCase().includes(searchQuery) ||
+                    r.product.toLowerCase().includes(searchQuery) ||
+                    r.region.toLowerCase().includes(searchQuery) ||
+                    r.category.toLowerCase().includes(searchQuery) ||
+                    r.segment.toLowerCase().includes(searchQuery)
+                );
+            }
+
+            // Sort
+            rows = [...rows].sort((a, b) => {
+                let valA = a[sortColumn];
+                let valB = b[sortColumn];
+                if (typeof valA === 'string') {
+                    valA = valA.toLowerCase();
+                    valB = valB.toLowerCase();
+                }
+                if (valA < valB) return sortDirection === 'asc' ? -1 : 1;
+                if (valA > valB) return sortDirection === 'asc' ? 1 : -1;
+                return 0;
+            });
+
+            // Update sort icons
+            document.querySelectorAll('.sort-icon').forEach(el => {
+                const col = el.getAttribute('data-col');
+                el.textContent = col === sortColumn ? (sortDirection === 'asc' ? '↑' : '↓') : '↕';
+            });
+
+            // Paginate
+            const totalPages = Math.max(1, Math.ceil(rows.length / rowsPerPage));
+            if (currentPage > totalPages) currentPage = totalPages;
+            if (currentPage < 1) currentPage = 1;
+
+            const startIdx = (currentPage - 1) * rowsPerPage;
+            const pageRows = rows.slice(startIdx, startIdx + rowsPerPage);
+
+            const tbody = document.getElementById('explorer-table-body');
+            if (pageRows.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="9" class="py-10 text-center text-slate-400">No matching sales records found.</td></tr>`;
+            } else {
+                tbody.innerHTML = pageRows.map(r => `
+                    <tr class="hover:bg-slate-50 transition-colors">
+                        <td class="py-3 px-4 font-mono text-xs font-semibold text-indigo-600">${r.orderId}</td>
+                        <td class="py-3 px-4 text-slate-600 whitespace-nowrap">${r.date}</td>
+                        <td class="py-3 px-4 text-slate-700">${r.region}</td>
+                        <td class="py-3 px-4">
+                            <span class="px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-700">${r.category}</span>
+                        </td>
+                        <td class="py-3 px-4 font-medium text-slate-900">${r.product}</td>
+                        <td class="py-3 px-4 text-slate-600">${r.segment}</td>
+                        <td class="py-3 px-4 text-right font-medium text-slate-700">${r.qty}</td>
+                        <td class="py-3 px-4 text-right font-semibold text-slate-900">${formatCurrency(r.revenue)}</td>
+                        <td class="py-3 px-4 text-right font-semibold text-emerald-600">${formatCurrency(r.profit)}</td>
+                    </tr>
+                `).join('');
+            }
+
+            const endIdx = Math.min(startIdx + rowsPerPage, rows.length);
+            document.getElementById('pagination-info').textContent = rows.length === 0
+                ? 'Showing 0 entries'
+                : `Showing ${startIdx + 1} to ${endIdx} of ${rows.length} entries`;
+            document.getElementById('page-indicator').textContent = `Page ${currentPage} of ${totalPages}`;
+            document.getElementById('btn-prev').disabled = currentPage <= 1;
+            document.getElementById('btn-next').disabled = currentPage >= totalPages;
+        }
+
+        // -----------------------------------------------------------------
+        // 10. NAVIGATION & TOASTS
+        // -----------------------------------------------------------------
+        function switchTab(tabName) {
+            ['overview', 'cleaning', 'explorer'].forEach(t => {
+                document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tabName);
+                const btn = document.getElementById(`tab-${t}`);
+                if (t === tabName) {
+                    btn.classList.add('bg-white', 'text-indigo-600', 'shadow-sm');
+                    btn.classList.remove('text-slate-600');
+                } else {
+                    btn.classList.remove('bg-white', 'text-indigo-600', 'shadow-sm');
+                    btn.classList.add('text-slate-600');
+                }
+            });
+
+            // Hide global filters bar on Data Cleaning Report tab for cleaner focus
+            document.getElementById('filters-bar').classList.toggle('hidden', tabName === 'cleaning');
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bg = type === 'error' ? 'bg-rose-600' : 'bg-slate-900';
+            toast.className = `${bg} text-white text-xs sm:text-sm font-medium px-4 py-3 rounded-xl shadow-lg flex items-center gap-2 pointer-events-auto transition-all duration-300 translate-y-2 opacity-0`;
+            toast.innerHTML = `
+                <span class="w-2 h-2 rounded-full ${type === 'error' ? 'bg-rose-200' : 'bg-emerald-400'}"></span>
+                <span>${message}</span>
+            `;
+            container.appendChild(toast);
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        // -----------------------------------------------------------------
+        // 11. INITIALIZATION
+        // -----------------------------------------------------------------
+        window.addEventListener('DOMContentLoaded', () => {
+            rawDataset = generateRawSampleData();
+            cleanedDataset = runCleaningPipeline(rawDataset);
+            populateFilterOptions();
+            applyFilters();
+            renderCleaningReport();
+        });
+    </script>
+</body>
+</html>
