@@ -3,8 +3,7 @@
 An interactive, client-side **Sales Data Analysis Dashboard** built with HTML, CSS, JavaScript, and Chart.js. It features an automated data cleaning pipeline, CSV import/export, dynamic filtering, and real-time visual analytics.
 
 ## 🚀 Live Demo
-👉 [View Live Dashboard](https://TuhinKhanTUHIN.github.io/sales-data-dashboard/)  
-*(Replace `sales-data-dashboard` with your actual repository name)*
+👉 [View Live Dashboard](https://tatstech005-the-giant-of-tech-world.github.io/Sales_Data_Analysis_Dashboard/)
 
 ## ✨ Key Features
 - **Automated Data Cleaning Pipeline:** Automatically detects and cleans duplicate records, imputes missing values, standardizes mixed date formats, trims whitespace/casing issues, and parses currency strings.
@@ -26,4 +25,4 @@ An interactive, client-side **Sales Data Analysis Dashboard** built with HTML, C
 ## 💻 How to Run Locally
 1. Clone the repository:
    ```bash
-   git clone [https://github.com/TuhinKhanTUHIN/sales-data-dashboard.git](https://github.com/TuhinKhanTUHIN/sales-data-dashboard.git)
+   git clone [https://github.com/tatstech005-The-Giant-Of-Tech-World/Sales_Data_Analysis_Dashboard.git](https://github.com/tatstech005-The-Giant-Of-Tech-World/Sales_Data_Analysis_Dashboard.git)
